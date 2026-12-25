@@ -21,6 +21,48 @@ const retryBtn        = document.getElementById('retry-btn');
 const HANDLE_RE = /^[a-z0-9-]+$/;
 let pollTimer = null;
 
+// ─── Template picker ─────────────────────────────────────────────────────────
+// The picker shows only templates the API says it has. If the API can't list
+// templates (an older API, or offline), the picker hides and the AI picks.
+const templateField = document.getElementById('template-field');
+let templatesReady = false;
+
+document.querySelectorAll('.tpl-thumb img').forEach((img) => {
+  const miss = () => img.classList.add('is-missing');
+  if (img.complete && img.naturalWidth === 0) miss();
+  img.addEventListener('error', miss);
+});
+document.querySelectorAll('.tpl-demo').forEach((a) => {
+  // Opening a demo shouldn't also select the card.
+  a.addEventListener('click', (e) => e.stopPropagation());
+});
+
+async function loadTemplates() {
+  if (!templateField) return;
+  templateField.hidden = true;
+  try {
+    const res = await fetch(`${API_BASE}/v1/templates`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const ids = new Set((data.templates || []).map((t) => t.id));
+    if (!ids.size) return;
+    document.querySelectorAll('input[name="template"]').forEach((input) => {
+      if (input.value !== 'auto' && !ids.has(input.value)) input.closest('.tpl-card').remove();
+    });
+    templateField.hidden = false;
+    templatesReady = true;
+  } catch (_) {
+    /* keep the picker hidden */
+  }
+}
+loadTemplates();
+
+function selectedTemplate() {
+  if (!templatesReady) return null;
+  const checked = document.querySelector('input[name="template"]:checked');
+  return checked ? checked.value : null;
+}
+
 // ─── Handle live validation ────────────────────────────────────────────────
 handleInput.addEventListener('input', () => {
   const raw = handleInput.value;
@@ -207,6 +249,9 @@ form.addEventListener('submit', async (e) => {
 
   const socialUrls = collectSocialUrls();
   if (socialUrls.length) fd.append('socialUrls', JSON.stringify(socialUrls));
+
+  const template = selectedTemplate();
+  if (template) fd.append('template', template);
 
   submitBtn.disabled = true;
   submitBtn.querySelector('.btn-text').textContent = 'Starting…';
