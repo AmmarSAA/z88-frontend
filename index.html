@@ -227,6 +227,47 @@
             <button type="button" id="add-social" class="btn-link">+ Add another link</button>
           </div>
 
+          <div class="field" id="template-field">
+            <label id="template-label">Look <span class="opt">(pick a template, or let the AI choose)</span></label>
+            <div class="template-picker" role="radiogroup" aria-labelledby="template-label">
+              <label class="tpl-card">
+                <input type="radio" name="template" value="auto" checked />
+                <span class="tpl-thumb tpl-thumb-auto" aria-hidden="true"><span>AI</span></span>
+                <span class="tpl-name">Let AI choose</span>
+                <span class="tpl-desc">Picks the best fit for what you do.</span>
+              </label>
+              <label class="tpl-card">
+                <input type="radio" name="template" value="neon" />
+                <span class="tpl-thumb tpl-thumb-neon"><img src="/templates/thumbs/neon.webp" alt="" loading="lazy" width="320" height="200" /></span>
+                <span class="tpl-name">Neon</span>
+                <span class="tpl-desc">Dark and glowing, for creators and gamers.</span>
+                <a class="tpl-demo" href="/templates/neon/" target="_blank" rel="noopener">See a demo</a>
+              </label>
+              <label class="tpl-card">
+                <input type="radio" name="template" value="studio" />
+                <span class="tpl-thumb tpl-thumb-studio"><img src="/templates/thumbs/studio.webp" alt="" loading="lazy" width="320" height="200" /></span>
+                <span class="tpl-name">Studio</span>
+                <span class="tpl-desc">Sleek and bold, for projects and services.</span>
+                <a class="tpl-demo" href="/templates/studio/" target="_blank" rel="noopener">See a demo</a>
+              </label>
+              <label class="tpl-card">
+                <input type="radio" name="template" value="atelier" />
+                <span class="tpl-thumb tpl-thumb-atelier"><img src="/templates/thumbs/atelier.webp" alt="" loading="lazy" width="320" height="200" /></span>
+                <span class="tpl-name">Atelier</span>
+                <span class="tpl-desc">Warm and elegant, for fashion, food and lifestyle.</span>
+                <a class="tpl-demo" href="/templates/atelier/" target="_blank" rel="noopener">See a demo</a>
+              </label>
+              <label class="tpl-card">
+                <input type="radio" name="template" value="gallery" />
+                <span class="tpl-thumb tpl-thumb-gallery"><img src="/templates/thumbs/gallery.webp" alt="" loading="lazy" width="320" height="200" /></span>
+                <span class="tpl-name">Gallery</span>
+                <span class="tpl-desc">Black and gold, for artists and makers.</span>
+                <a class="tpl-demo" href="/templates/gallery/" target="_blank" rel="noopener">See a demo</a>
+              </label>
+            </div>
+            <p class="hint">Studio, Atelier and Gallery are inspired by websites z88 designed for its clients. Your content is written fresh for you.</p>
+          </div>
+
           <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
             <span class="btn-text">Generate my site</span>
           </button>
