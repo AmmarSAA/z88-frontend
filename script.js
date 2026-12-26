@@ -20,6 +20,58 @@ const retryBtn        = document.getElementById('retry-btn');
 
 const HANDLE_RE = /^[a-z0-9-]+$/;
 let pollTimer = null;
+let pollFailures = 0;
+
+// ─── Wake the API ────────────────────────────────────────────────────────────
+// The API sleeps when nobody has used it for a while, and waking it takes up
+// to a minute. Ping it as soon as the page opens so it is usually awake by the
+// time the form is sent, and make Generate wait for it if it isn't yet.
+const apiStatus = document.getElementById('api-status');
+const WAKE_MAX_MS = 90000;
+let apiAwake = false;
+let wakePromise = null;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function pingHealth(timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/health`, { cache: 'no-store', signal: ctrl.signal });
+    return res.ok;
+  } catch (_) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function wakeApi() {
+  if (apiAwake) return Promise.resolve(true);
+  if (wakePromise) return wakePromise;
+  wakePromise = (async () => {
+    const deadline = Date.now() + WAKE_MAX_MS;
+    while (Date.now() < deadline) {
+      if (await pingHealth(Math.max(1000, Math.min(30000, deadline - Date.now())))) {
+        apiAwake = true;
+        return true;
+      }
+      await sleep(3000);
+    }
+    return false;
+  })().finally(() => { wakePromise = null; });
+  return wakePromise;
+}
+
+function setApiStatus(text) {
+  if (!apiStatus) return;
+  apiStatus.textContent = text || '';
+  apiStatus.hidden = !text;
+}
+
+// Start waking it right away; once it answers, load the template picker if
+// the first attempt missed it.
+wakeApi().then((ok) => { if (ok && !templatesReady) loadTemplates(); });
 
 // ─── Template picker ─────────────────────────────────────────────────────────
 // The picker shows only templates the API says it has. If the API can't list
@@ -194,9 +246,14 @@ async function pollStatus(jobId) {
       showError(data.error || 'Site generation failed. Please try again.');
     }
   } catch (err) {
-    stopPolling();
-    showError('Lost connection while checking progress. Please try again.');
+    pollFailures += 1;
+    if (pollFailures >= 3) {
+      stopPolling();
+      showError('Lost connection while checking progress. Please try again.');
+    }
+    return;
   }
+  pollFailures = 0;
 }
 
 function showSuccess(result) {
@@ -254,10 +311,37 @@ form.addEventListener('submit', async (e) => {
   if (template) fd.append('template', template);
 
   submitBtn.disabled = true;
-  submitBtn.querySelector('.btn-text').textContent = 'Starting…';
+  const btnText = submitBtn.querySelector('.btn-text');
 
   try {
-    const res = await fetch(`${API_BASE}/v1/sites/generate`, { method: 'POST', body: fd });
+    if (!apiAwake) {
+      btnText.textContent = 'Waking up the server…';
+      setApiStatus('The server was asleep. Waking it up, which can take up to a minute.');
+      const awake = await wakeApi();
+      setApiStatus('');
+      if (!awake) {
+        showError('The server is taking too long to wake up. Please try again in a minute.');
+        return;
+      }
+    }
+    btnText.textContent = 'Starting…';
+
+    // Retry once if the request never reached the server (a dropped
+    // connection, or the host's gateway answering while the server restarts).
+    let res;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        res = await fetch(`${API_BASE}/v1/sites/generate`, { method: 'POST', body: fd });
+        if (attempt === 1 && [502, 503, 504].includes(res.status)) throw new Error('gateway');
+        break;
+      } catch (err) {
+        if (attempt > 1) throw err;
+        apiAwake = false;
+        btnText.textContent = 'Waking up the server…';
+        if (!(await wakeApi())) throw err;
+        btnText.textContent = 'Starting…';
+      }
+    }
     const data = await res.json();
 
     if (res.status === 429) {
@@ -277,12 +361,14 @@ form.addEventListener('submit', async (e) => {
     updateProgressSteps(null, null);
     showPanel(progressPanel);
 
+    pollFailures = 0;
     pollStatus(data.jobId);
     pollTimer = setInterval(() => pollStatus(data.jobId), 4000);
   } catch (err) {
     showError('Could not reach the server. Please check your connection and try again.');
   } finally {
+    setApiStatus('');
     submitBtn.disabled = false;
-    submitBtn.querySelector('.btn-text').textContent = 'Generate my site';
+    btnText.textContent = 'Generate my site';
   }
 });
